@@ -3,6 +3,7 @@
  */
 import {nolimitApiFactory} from './nolimit-api';
 import {loadInfo} from './info';
+import {applyDawn, loadDawn, waitForDawn} from './dawn';
 import nolimitCss from './nolimit.css';
 
 const CDN = 'https://{ENV}';
@@ -311,19 +312,22 @@ function html(contentWindow, htmlOptions) {
         });
     });
 
+    const dawnPromise = loadDawn(htmlOptions);
+
     loaderElement.onload = function () {
-        infoPromise.then(info => {
+        infoPromise.then(info => waitForDawn(dawnPromise).then(dawn => {
             contentWindow.trigger('info', info);
             loaderElement.contentWindow.postMessage(JSON.stringify(info), '*');
             const gameElement = document.createElement('script');
             gameElement.src = info.staticRoot + '/game.js';
+            applyDawn(htmlOptions, dawn);
             contentWindow.nolimit = window.nolimit;
             contentWindow.nolimit.options = htmlOptions;
             contentWindow.nolimit.options.loadStart = Date.now();
             contentWindow.nolimit.options.version = info.version;
             contentWindow.nolimit.options.info = info;
             document.body.appendChild(gameElement);
-        }).catch(info => {
+        })).catch(info => {
             contentWindow.trigger('error', info.error);
             loaderElement.contentWindow.postMessage(JSON.stringify(info), '*');
         });
