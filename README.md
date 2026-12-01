@@ -120,7 +120,7 @@ For playing with real money, a one time **token** is required, that is generated
 
 ### Game edition set by Nolimit City
 
-Before a game starts, nolimit.js reads a small settings file for that game from `https://dawn.nolimitcdn.com/<environment>/v1/<game>.json`. We use it to set the game edition, such as a branded or seasonal look, per operator, language and game. If your Content Security Policy restricts `connect-src`, allow `https://dawn.nolimitcdn.com`. If the file is missing, blocked, slow or invalid, the game loads as usual.
+Before a game starts, nolimit.js reads a small settings file for that game from `https://dawn.nolimitcdn.com/<environment>/v1/<game>.json`. We use it to set the game edition. If your Content Security Policy restricts `connect-src`, allow `https://dawn.nolimitcdn.com`. If the file is missing, blocked, slow or invalid, the game loads as usual.
 
 ## Query information about the game
 
