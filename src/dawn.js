@@ -63,40 +63,38 @@ function matches(match, context) {
     })
 }
 
+function applies(rule, context) {
+    if (!isObject(rule) || !isObject(rule.set)) {
+        return false
+    }
+    const match = rule.match === undefined ? {} : rule.match
+    return isObject(match) && matches(match, context)
+}
+
+function setsValid(rule, key) {
+    if (!has(rule.set, key)) {
+        return false
+    }
+    const value = rule.set[key]
+    return (
+        value === null ||
+        (typeof value === "string" && ALLOWED[key].test(value))
+    )
+}
+
 export function resolveDawn(file, context) {
     if (!isObject(file) || file.v !== 1 || !Array.isArray(file.rules)) {
         return null
     }
 
-    const claimed = {}
-    file.rules.forEach((rule) => {
-        if (!isObject(rule) || !isObject(rule.set)) {
-            return
-        }
-        const match = rule.match === undefined ? {} : rule.match
-        if (!isObject(match) || !matches(match, context)) {
-            return
-        }
-        Object.keys(ALLOWED).forEach((key) => {
-            if (has(claimed, key) || !has(rule.set, key)) {
-                return
-            }
-            const value = rule.set[key]
-            if (
-                value === null ||
-                (typeof value === "string" && ALLOWED[key].test(value))
-            ) {
-                claimed[key] = value
-            }
-        })
-    })
-
+    const rules = file.rules.filter((rule) => applies(rule, context))
     const values = {}
-    Object.keys(claimed).forEach((key) => {
-        if (claimed[key] !== null) {
-            values[key] = claimed[key]
+    for (const key of Object.keys(ALLOWED)) {
+        const winner = rules.find((rule) => setsValid(rule, key))
+        if (winner && winner.set[key] !== null) {
+            values[key] = winner.set[key]
         }
-    })
+    }
     return values
 }
 
@@ -113,7 +111,7 @@ function fromResponse(request, context) {
             return result("error")
         }
         return result(Object.keys(values).length > 0 ? "ok" : "none", values)
-    } catch (ignored) {
+    } catch (_ignored) {
         return result("error")
     }
 }
@@ -138,7 +136,7 @@ export function loadDawn(options) {
                 resolve(result("error"))
             }
             request.send()
-        } catch (ignored) {
+        } catch (_ignored) {
             resolve(result("error"))
         }
     })
@@ -161,11 +159,11 @@ export function waitForDawn(dawnPromise, graceMs) {
 
 export function applyDawn(options, dawn) {
     try {
-        Object.keys(dawn.values).forEach((key) => {
+        for (const key of Object.keys(dawn.values)) {
             options[key] = dawn.values[key]
-        })
+        }
         options.dawn = dawn.status
-    } catch (ignored) {
+    } catch (_ignored) {
         options.dawn = "error"
     }
 }
