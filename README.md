@@ -131,6 +131,10 @@ nolimit.load({
 
 The value is passed through untouched to the game, which maps it to its assets, so it must match an edition that the game actually ships. If it is left out, nothing is sent and the game chooses its standard look. Talk to us to find out which editions are available for a game.
 
+### Game edition set by Nolimit City
+
+Before a game starts, nolimit.js reads a small settings file for that game from `https://dawn.nolimitcdn.com/<environment>/v1/<game>.json`. We use it to set the game edition. If your Content Security Policy restricts `connect-src`, allow `https://dawn.nolimitcdn.com`. If the file is missing, blocked, slow or invalid, the game loads as usual.
+
 ## Query information about the game
 
 Ask environment for some information such as optimal game size and version number. Used internally by game loader and exposed here in case it's useful.

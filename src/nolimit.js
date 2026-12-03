@@ -1,3 +1,4 @@
+import { applyDawn, loadDawn, waitForDawn } from "./dawn"
 import { loadInfo } from "./info"
 import { nolimitApiFactory } from "./nolimit-api"
 import nolimitCss from "./nolimit.css"
@@ -344,23 +345,28 @@ function html(contentWindow, htmlOptions) {
         })
     })
 
+    const dawnPromise = loadDawn(htmlOptions)
+
     loaderElement.onload = () => {
         infoPromise
-            .then((info) => {
-                contentWindow.trigger("info", info)
-                loaderElement.contentWindow.postMessage(
-                    JSON.stringify(info),
-                    "*",
-                )
-                const gameElement = document.createElement("script")
-                gameElement.src = `${info.staticRoot}/game.js`
-                contentWindow.nolimit = window.nolimit
-                contentWindow.nolimit.options = htmlOptions
-                contentWindow.nolimit.options.loadStart = Date.now()
-                contentWindow.nolimit.options.version = info.version
-                contentWindow.nolimit.options.info = info
-                document.body.appendChild(gameElement)
-            })
+            .then((info) =>
+                waitForDawn(dawnPromise).then((dawn) => {
+                    contentWindow.trigger("info", info)
+                    loaderElement.contentWindow.postMessage(
+                        JSON.stringify(info),
+                        "*",
+                    )
+                    const gameElement = document.createElement("script")
+                    gameElement.src = `${info.staticRoot}/game.js`
+                    applyDawn(htmlOptions, dawn)
+                    contentWindow.nolimit = window.nolimit
+                    contentWindow.nolimit.options = htmlOptions
+                    contentWindow.nolimit.options.loadStart = Date.now()
+                    contentWindow.nolimit.options.version = info.version
+                    contentWindow.nolimit.options.info = info
+                    document.body.appendChild(gameElement)
+                }),
+            )
             .catch((info) => {
                 contentWindow.trigger("error", info.error)
                 loaderElement.contentWindow.postMessage(

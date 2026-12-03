@@ -1,8 +1,9 @@
+export function baseGame(game) {
+    return game.replace(/DX[0-9]+$/, "").replace(/[A-Z]{2}$/, "")
+}
+
 export function loadInfo(options, callback) {
-    const parts = [
-        options.staticRoot,
-        options.game.replace(/DX[0-9]+$/, "").replace(/[A-Z]{2}$/, ""),
-    ]
+    const parts = [options.staticRoot, baseGame(options.game)]
     if (options.version) {
         parts.push(options.version)
     }
