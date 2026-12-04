@@ -67,7 +67,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line1">line 1</a>
+        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line5">line 5</a>
     </li></ul></dd>
     
 
@@ -192,7 +192,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line23">line 23</a>
+        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line30">line 30</a>
     </li></ul></dd>
     
 
@@ -302,7 +302,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line28">line 28</a>
+        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line35">line 35</a>
     </li></ul></dd>
     
 
@@ -595,7 +595,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line187">line 187</a>
+        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line206">line 206</a>
     </li></ul></dd>
     
 
@@ -1107,6 +1107,43 @@
             
 
             <td class="description last"><p>force asset quality. Possible values are 'high', 'medium', 'low'. Defaults to smart loading in each game.</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>gameEditionCode</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>load the game in an alternative edition (asset set), for example a seasonal or operator-branded look. Passed through untouched to the game, which must ship assets for that edition. Omit to let the game choose its standard look.</p></td>
         </tr>
 
     
@@ -1963,6 +2000,160 @@
         </tr>
 
     
+
+        <tr>
+            
+                <td class="name"><code>playinGameCenterEnabled</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    true
+                
+                </td>
+            
+
+            <td class="description last"><p>enable or disable the PlayinGameCenter overlay</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>playinGameCenterEnv</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    prod
+                
+                </td>
+            
+
+            <td class="description last"><p>config/deploy lane for PlayinGameCenter config (the <code>pgcEnv</code>: &quot;dev&quot;, &quot;test&quot; or &quot;prod&quot;). Selects which slice of the contract is read. Deliberately decoupled from the game <code>environment</code>: a test game may run promoted prod PlayinGameCenter config.</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>playinGameCenterPlatformEnv</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    production
+                
+                </td>
+            
+
+            <td class="description last"><p>NLC platform backend the game runs against (the <code>platformEnv</code>: &quot;production&quot;, &quot;cert&quot;, &quot;demo&quot; or &quot;test&quot;). A targeting dimension for PlayinGameCenter config.</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>playinGameCenterCdn</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>CloudFront base URL serving the PlayinGameCenter config endpoint and bundles</p></td>
+        </tr>
+
+    
     </tbody>
 </table>
 
@@ -2007,7 +2198,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line81">line 81</a>
+        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line93">line 93</a>
     </li></ul></dd>
     
 
@@ -2345,7 +2536,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line109">line 109</a>
+        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line121">line 121</a>
     </li></ul></dd>
     
 
@@ -2646,7 +2837,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line147">line 147</a>
+        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line168">line 168</a>
     </li></ul></dd>
     
 
@@ -2800,7 +2991,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line163">line 163</a>
+        <a href="nolimit.js.html">nolimit.js</a>, <a href="nolimit.js.html#line181">line 181</a>
     </li></ul></dd>
     
 
@@ -2877,7 +3068,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.3</a> on Tue Dec 03 2024 14:48:27 GMT+0100 (Central European Standard Time)
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Thu Dec 03 2026 23:24:33 GMT+0100 (Central European Standard Time)
 </footer>
 
 <script> prettyPrint(); </script>
