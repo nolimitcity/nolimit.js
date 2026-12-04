@@ -117,6 +117,9 @@ function fromResponse(request, context) {
 }
 
 export function loadDawn(options) {
+    if (options.dawnLoadPrecedence === "preview" || options.dawnLoadPrecedence === "override") {
+        return Promise.resolve(result("skipped"))
+    }
     return new Promise((resolve) => {
         try {
             const context = makeContext(options)
