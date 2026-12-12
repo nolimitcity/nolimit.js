@@ -49,6 +49,13 @@ export function makeContext(options) {
     if (options.operator) {
         context.operator = normalizeOperator(options.operator)
     }
+    const name = isObject(options.jurisdiction)
+        ? options.jurisdiction.name
+        : options.jurisdiction
+    const code = typeof name === "string" ? name.trim() : ""
+    if (/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(code)) {
+        context.jurisdiction = code.toUpperCase()
+    }
     return context
 }
 
@@ -117,7 +124,10 @@ function fromResponse(request, context) {
 }
 
 export function loadDawn(options) {
-    if (options.dawnLoadPrecedence === "preview" || options.dawnLoadPrecedence === "override") {
+    if (
+        options.dawnLoadPrecedence === "preview" ||
+        options.dawnLoadPrecedence === "override"
+    ) {
         return Promise.resolve(result("skipped"))
     }
     return new Promise((resolve) => {
