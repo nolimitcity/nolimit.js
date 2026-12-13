@@ -2,6 +2,7 @@ import {baseGame} from './info.js';
 
 const DAWN_URL = 'https://dawn.nolimitcdn.com/{ENV}/v1/{GAME}.json';
 const GRACE_MS = 100;
+const REQUEST_TIMEOUT_MS = 1800;
 const ALLOWED = {
     gameEditionCode: /^[a-z0-9_]{1,64}$/
 };
@@ -90,7 +91,21 @@ export function resolveDawn(file, context) {
     return values;
 }
 
-function fromResponse(request, context) {
+function editionAccess(file, context) {
+    if (file.game !== baseGame(context.game) || !context.operator || !isObject(file.editionAccess)) {
+        return undefined;
+    }
+    const editions = Object.keys(file.editionAccess).filter(code => {
+        const audience = file.editionAccess[code];
+        if (audience === 'public') {
+            return !code.startsWith('operator__');
+        }
+        return Array.isArray(audience) && audience.indexOf(context.operator) !== -1;
+    });
+    return {game: context.game, operator: context.operator, editions};
+}
+
+function fromResponse(request, context, preview) {
     try {
         if (request.status === 404) {
             return result('none');
@@ -98,18 +113,21 @@ function fromResponse(request, context) {
         if (request.status < 200 || request.status >= 300) {
             return result('error');
         }
-        const values = resolveDawn(JSON.parse(request.responseText), context);
+        const file = JSON.parse(request.responseText);
+        const values = resolveDawn(file, context);
         if (!values) {
             return result('error');
         }
-        return result(Object.keys(values).length > 0 ? 'ok' : 'none', values);
+        const response = preview ? result('skipped') : result(Object.keys(values).length > 0 ? 'ok' : 'none', values);
+        response.editionAccess = editionAccess(file, context);
+        return response;
     } catch (ignored) {
         return result('error');
     }
 }
 
 export function loadDawn(options) {
-    if (options.dawnLoadPrecedence === 'preview' || options.dawnLoadPrecedence === 'override') {
+    if (options.dawnLoadPrecedence === 'editionPreview' || options.dawnLoadPrecedence === 'override') {
         return Promise.resolve(result('skipped'));
     }
     return new Promise(resolve => {
@@ -117,8 +135,10 @@ export function loadDawn(options) {
             const context = makeContext(options);
             const request = new XMLHttpRequest();
             request.open('GET', DAWN_URL.replace('{ENV}', String(options.environment).toLowerCase()).replace('{GAME}', baseGame(options.game)), true);
+            request.timeout = REQUEST_TIMEOUT_MS;
+            request.ontimeout = () => resolve(result('timeout'));
             request.onload = () => {
-                resolve(fromResponse(request, context));
+                resolve(fromResponse(request, context, options.dawnLoadPrecedence === 'preview'));
             };
             request.onerror = () => {
                 resolve(result('error'));
@@ -144,6 +164,12 @@ export function waitForDawn(dawnPromise, graceMs) {
 
 export function applyDawn(options, dawn) {
     try {
+        if (dawn.status === 'skipped' && !has(dawn, 'editionAccess')) {
+            options.editionAccess = undefined;
+        } else {
+            // Kled retries an undefined grant for older loaders. A completed lookup without access is final.
+            options.editionAccess = dawn.editionAccess || null;
+        }
         Object.keys(dawn.values).forEach(key => {
             options[key] = dawn.values[key];
         });
