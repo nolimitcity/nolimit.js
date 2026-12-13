@@ -1,4 +1,5 @@
-import { applyDawn, loadDawn, waitForDawn } from "./dawn"
+import { applyDawn, loadDawn } from "./dawn"
+import { prepareGameScript, sendGameInfo } from "./gameScript"
 import { loadInfo } from "./info"
 import { nolimitApiFactory } from "./nolimit-api"
 import nolimitCss from "./nolimit.css"
@@ -335,47 +336,25 @@ function html(contentWindow, htmlOptions) {
         }
     })
 
-    const infoPromise = new Promise((resolve, reject) => {
-        window.nolimit.info(htmlOptions, (info) => {
-            if (info.error) {
-                reject(info)
-            } else {
-                resolve(info)
-            }
-        })
+    const splashReady = new Promise((resolve) => {
+        loaderElement.onload = resolve
     })
-
     const dawnPromise = loadDawn(htmlOptions)
-
-    loaderElement.onload = () => {
-        infoPromise
-            .then((info) =>
-                waitForDawn(dawnPromise).then((dawn) => {
-                    contentWindow.trigger("info", info)
-                    loaderElement.contentWindow.postMessage(
-                        JSON.stringify(info),
-                        "*",
-                    )
-                    const gameElement = document.createElement("script")
-                    gameElement.src = `${info.staticRoot}/game.js`
-                    applyDawn(htmlOptions, dawn)
-                    contentWindow.nolimit = window.nolimit
-                    contentWindow.nolimit.options = htmlOptions
-                    contentWindow.nolimit.options.loadStart = Date.now()
-                    contentWindow.nolimit.options.version = info.version
-                    contentWindow.nolimit.options.info = info
-                    document.body.appendChild(gameElement)
-                }),
-            )
-            .catch((info) => {
-                contentWindow.trigger("error", info.error)
-                loaderElement.contentWindow.postMessage(
-                    JSON.stringify(info),
-                    "*",
-                )
-            })
-        loaderElement.onload = () => {}
-    }
+    window.nolimit.info(htmlOptions, async (info) => {
+        const game = info.error
+            ? await splashReady
+            : await prepareGameScript(document, info, splashReady, dawnPromise)
+        if (!sendGameInfo(contentWindow, loaderElement, info)) {
+            return
+        }
+        applyDawn(htmlOptions, game.dawn)
+        contentWindow.nolimit = window.nolimit
+        contentWindow.nolimit.options = htmlOptions
+        contentWindow.nolimit.options.loadStart = Date.now()
+        contentWindow.nolimit.options.version = info.version
+        contentWindow.nolimit.options.info = info
+        document.body.appendChild(game.script)
+    })
 
     document.body.appendChild(loaderElement)
 }
