@@ -3,6 +3,8 @@
  */
 import {nolimitApiFactory} from './nolimit-api';
 import {loadInfo} from './info';
+import {applyDawn, loadDawn} from './dawn';
+import {prepareGameScript, sendGameInfo} from './gameScript';
 import nolimitCss from './nolimit.css';
 
 const CDN = 'https://{ENV}';
@@ -301,35 +303,25 @@ function html(contentWindow, htmlOptions) {
         }
     });
 
-    const infoPromise = new Promise((resolve, reject) => {
-        window.nolimit.info(htmlOptions, function (info) {
-            if (info.error) {
-                reject(info);
-            } else {
-                resolve(info);
-            }
-        });
+    const splashReady = new Promise(resolve => {
+        loaderElement.onload = resolve;
     });
-
-    loaderElement.onload = function () {
-        infoPromise.then(info => {
-            contentWindow.trigger('info', info);
-            loaderElement.contentWindow.postMessage(JSON.stringify(info), '*');
-            const gameElement = document.createElement('script');
-            gameElement.src = info.staticRoot + '/game.js';
+    const dawnPromise = loadDawn(htmlOptions);
+    window.nolimit.info(htmlOptions, info => {
+        const gameReady = info.error ? splashReady : prepareGameScript(document, info, splashReady, dawnPromise);
+        gameReady.then(game => {
+            if (!sendGameInfo(contentWindow, loaderElement, info)) {
+                return;
+            }
+            applyDawn(htmlOptions, game.dawn);
             contentWindow.nolimit = window.nolimit;
             contentWindow.nolimit.options = htmlOptions;
             contentWindow.nolimit.options.loadStart = Date.now();
             contentWindow.nolimit.options.version = info.version;
             contentWindow.nolimit.options.info = info;
-            document.body.appendChild(gameElement);
-        }).catch(info => {
-            contentWindow.trigger('error', info.error);
-            loaderElement.contentWindow.postMessage(JSON.stringify(info), '*');
+            document.body.appendChild(game.script);
         });
-        loaderElement.onload = function () {
-        };
-    };
+    });
 
     document.body.appendChild(loaderElement);
 }
