@@ -1,6 +1,8 @@
 import { devLog } from "./log"
 
 const MAX_ROUNDS = 200
+// Reopening the same game within this time continues the session (a refresh, a crash); later starts a new one.
+const SESSION_EXPIRY_MS = 5 * 60 * 1000
 
 function getRoundMultiplier(betAmount, winAmount) {
     if (betAmount <= 0) {
@@ -43,7 +45,9 @@ export class GameStateTracker {
                 localStorage.setItem(
                     this._storageKey,
                     JSON.stringify({
+                        savedAt: Date.now(),
                         gameInfo: this.gameInfo,
+                        _sessionStartTime: this._sessionStartTime,
                         _currentRoundId: this._currentRoundId,
                         _currency: this._currency,
                         _lastBalance: this._lastBalance,
@@ -67,7 +71,16 @@ export class GameStateTracker {
                 return
             }
             const s = JSON.parse(raw)
+            // State saved by older builds has no savedAt, so it counts as expired.
+            if (
+                typeof s.savedAt !== "number" ||
+                Date.now() - s.savedAt > SESSION_EXPIRY_MS
+            ) {
+                return
+            }
             this.gameInfo = s.gameInfo ?? this.gameInfo
+            this._sessionStartTime =
+                s._sessionStartTime ?? this._sessionStartTime
             this._currentRoundId = s._currentRoundId ?? this._currentRoundId
             this._currency = s._currency ?? this._currency
             this._lastBalance = s._lastBalance ?? this._lastBalance
