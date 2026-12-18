@@ -21,6 +21,8 @@ export class GameStateTracker {
         this._onExternalLoaded = onExternalLoaded
         this._device = device || "mobile"
         this._storageKey = `${operator || "unknown"}.${game || "unknown"}.playin_game_center_game_state`
+        // The launched game id, version included ("SeamenDX1"): each version has its own math.
+        this._mathId = game
         this.gameInfo = null
         this._sessionStartTime = null
         this._currentRoundId = null
@@ -30,6 +32,8 @@ export class GameStateTracker {
         this._roundInProgress = false
         this._pendingRound = null
         this._rounds = []
+        // Per spin type ("NORMAL" or the booster's feature name); counted here because _rounds is capped.
+        this._spinsSinceBonus = {}
         this._persistScheduled = false
         this._restore()
     }
@@ -41,6 +45,8 @@ export class GameStateTracker {
         this._persistScheduled = true
         const flush = () => {
             this._persistScheduled = false
+            const bonus = this._pendingRound?.bonus
+            const hasNaturalBonus = bonus && !bonus.isBought
             try {
                 localStorage.setItem(
                     this._storageKey,
@@ -53,6 +59,10 @@ export class GameStateTracker {
                         _lastBalance: this._lastBalance,
                         _lastTotalCost: this._lastTotalCost,
                         _rounds: this._rounds,
+                        // Saved as already reset, so a reload before the round ends doesn't lose the bonus.
+                        _spinsSinceBonus: hasNaturalBonus
+                            ? {}
+                            : this._spinsSinceBonus,
                     }),
                 )
             } catch (_) {}
@@ -86,14 +96,65 @@ export class GameStateTracker {
             this._lastBalance = s._lastBalance ?? this._lastBalance
             this._lastTotalCost = s._lastTotalCost ?? this._lastTotalCost
             this._rounds = s._rounds ?? this._rounds
+            this._spinsSinceBonus = s._spinsSinceBonus ?? this._spinsSinceBonus
         } catch (_) {}
+    }
+
+    /** A bonus hit naturally restarts the count; a bought round says nothing about the odds, so it's skipped. */
+    _countSinceBonus({ bonus, wasFeatureBuy, featureName }) {
+        if (wasFeatureBuy) {
+            return
+        }
+        if (bonus) {
+            this._spinsSinceBonus = {}
+            return
+        }
+        if (this._isResumedRound()) {
+            return
+        }
+        const spinType = featureName || "NORMAL"
+        this._spinsSinceBonus = {
+            ...this._spinsSinceBonus,
+            [spinType]: (this._spinsSinceBonus[spinType] ?? 0) + 1,
+        }
+    }
+
+    /** A round resumed after a reload starts with a zeroBet, which doesn't say what the player bet on. */
+    _isResumedRound() {
+        return this._pendingRound?.betType === "zeroBet"
+    }
+
+    /** Sent before the reels stop, so it must never carry anything about the result. */
+    _getRoundStartMessage() {
+        const { featureName, betAmount, totalCost } = this._pendingRound
+        return {
+            jsonrpc: "2.0",
+            method: "roundStart",
+            params: {
+                featureName,
+                betAmount,
+                totalCost: totalCost || betAmount,
+            },
+        }
+    }
+
+    _getSinceBonusMessage() {
+        return {
+            jsonrpc: "2.0",
+            method: "sinceBonus",
+            params: { spins: this._spinsSinceBonus },
+        }
     }
 
     forwardEvent(event, data) {
         devLog("[Game Event]", event, data)
         const handlers = {
             info: () => {
-                this.gameInfo = { ...data, device: this._device }
+                this.gameInfo = {
+                    ...data,
+                    device: this._device,
+                    mathId: this._mathId,
+                }
                 if (!this._sessionStartTime) {
                     this._sessionStartTime = Date.now()
                 }
@@ -144,6 +205,7 @@ export class GameStateTracker {
                     mode: pending.mode,
                     featureName: pending.featureName,
                     freespinsPlayed: pending.freespinsPlayed,
+                    bonus: pending.bonus,
                     replayCode: pending.replayCode || null,
                 }
 
@@ -152,6 +214,7 @@ export class GameStateTracker {
                     this._rounds = this._rounds.slice(-MAX_ROUNDS)
                 }
 
+                this._countSinceBonus(pending)
                 this._pendingRound = null
                 this._persist()
 
@@ -160,6 +223,7 @@ export class GameStateTracker {
                     method: "roundEnd",
                     params: round,
                 })
+                this._sendFn(this._getSinceBonusMessage())
             },
             external: () => {
                 if (!data?.name) {
@@ -213,15 +277,20 @@ export class GameStateTracker {
                             betType: betData.type || "normalBet",
                             featureName: betData.featureName || null,
                             isFeatureBuy: betData.type === "featureBet",
+                            wasFeatureBuy: false,
                             isBoostedBet: false,
                             isFreeSpin: false,
                             mode: "NORMAL",
                             winAmount: 0,
                             winMultiplier: 0,
                             freespinsPlayed: 0,
+                            bonus: null,
                             balanceStart: this._lastBalance,
                             startedAt: Date.now(),
                             replayCode: null,
+                        }
+                        if (!this._isResumedRound()) {
+                            this._sendFn(this._getRoundStartMessage())
                         }
                     }
                     return
@@ -238,6 +307,31 @@ export class GameStateTracker {
                         this._pendingRound.isFeatureBuy =
                             this._pendingRound.isFeatureBuy ||
                             (gameData.wasFeatureBuy ?? false)
+                        // isFeatureBuy is also true for boosters; this is the game's own flag for a bought round.
+                        this._pendingRound.wasFeatureBuy =
+                            this._pendingRound.wasFeatureBuy ||
+                            (gameData.wasFeatureBuy ?? false)
+                        // A bonus is the first time the round enters free spins. Respins and avalanches have
+                        // their own modes (e.g. NORMAL_RESPIN), so they don't count as a bonus.
+                        const isInBonus = gameData.mode?.includes("FREESPIN")
+                        if (
+                            !this._pendingRound.bonus &&
+                            (isInBonus ||
+                                gameData.nextMode?.includes("FREESPIN"))
+                        ) {
+                            this._pendingRound.bonus = {
+                                mode: isInBonus
+                                    ? gameData.mode
+                                    : gameData.nextMode,
+                                // Only known when the free spins are announced. Null if the player picks the bonus
+                                // first, or if a page reload brought us in after the free spins had started.
+                                spins: isInBonus
+                                    ? null
+                                    : gameData.freespinsLeft || null,
+                                isBought: this._pendingRound.wasFeatureBuy,
+                            }
+                            this._persist()
+                        }
                         this._pendingRound.mode =
                             gameData.mode || this._pendingRound.mode
                         this._pendingRound.freespinsPlayed =
@@ -296,6 +390,14 @@ export class GameStateTracker {
                 method: "roundEnd",
                 params: round,
             })
+        }
+        messages.push(this._getSinceBonusMessage())
+        if (
+            this._roundInProgress &&
+            this._pendingRound &&
+            !this._isResumedRound()
+        ) {
+            messages.push(this._getRoundStartMessage())
         }
         return messages
     }
