@@ -92,5 +92,7 @@ export class RpcTransport {
 
     reset() {
         this._isReady = false
+        // The next `ready` gets the full current state; older queued messages would overwrite it.
+        this._queue = []
     }
 }
